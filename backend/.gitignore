@@ -1,0 +1,14 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.pyc
+
+# Environment variables and virtual environments
+.env
+venv/
+env/
+ENV/
+.venv/
+
+# SQLite database file
+db.sqlite3
+

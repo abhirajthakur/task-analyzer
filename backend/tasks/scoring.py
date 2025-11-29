@@ -2,33 +2,39 @@ from datetime import date, datetime
 
 
 def detect_circular_dependencies(tasks_dict):
-    """Detect circular dependencies using DFS."""
+    """Detect circular dependencies using DFS and mark ALL tasks in cycles."""
 
-    def has_cycle(task_id, visited, rec_stack):
+    def has_cycle(task_id, visited, rec_stack, path):
         visited.add(task_id)
         rec_stack.add(task_id)
+        path.append(task_id)
 
         task = tasks_dict.get(task_id)
         if task:
             for dep_id in task.get("dependencies", []):
                 if dep_id not in visited:
-                    if has_cycle(dep_id, visited, rec_stack):
-                        return True
+                    cycle_tasks = has_cycle(dep_id, visited, rec_stack, path)
+                    if cycle_tasks:
+                        return cycle_tasks
                 elif dep_id in rec_stack:
-                    return True
-        rec_stack.remove(task_id)
-        return False
+                    # Found cycle - extract all tasks in the cycle
+                    cycle_start_idx = path.index(dep_id)
+                    return set(path[cycle_start_idx:])
 
-    cycles = set()
+        rec_stack.remove(task_id)
+        path.pop()
+        return None
+
+    all_cycle_tasks = set()
     visited = set()
 
     for task_id in tasks_dict:
         if task_id not in visited:
-            rec_stack = set()
-            if has_cycle(task_id, visited, rec_stack):
-                cycles.add(task_id)
+            cycle_tasks = has_cycle(task_id, visited, set(), [])
+            if cycle_tasks:
+                all_cycle_tasks.update(cycle_tasks)
 
-    return cycles
+    return all_cycle_tasks
 
 
 def calculate_urgency_score(due_date):

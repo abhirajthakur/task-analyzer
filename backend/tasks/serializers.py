@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from .models import Task
 
 
 class TaskInputSerializer(serializers.Serializer):
@@ -61,3 +62,27 @@ class PriorityTaskSerializer(serializers.Serializer):
     score = serializers.FloatField()
     explanation = serializers.CharField()
     cycle_penalty = serializers.BooleanField(default=False)
+
+
+class TaskSerializer(serializers.ModelSerializer):
+    dependencies = serializers.SerializerMethodField()
+    score = serializers.FloatField(source='priority_score', read_only=True)
+
+    class Meta:
+        model = Task
+        fields = [
+            'id', 'title', 'due_date', 'estimated_hours', 'importance',
+            'dependencies', 'priority_score', 'explanation', 'cycle_penalty',
+            'score', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def get_dependencies(self, obj):
+        """Return list of dependency titles."""
+        return [dep.title for dep in obj.dependencies.all()]
+
+    def create(self, validated_data):
+        """Create task and handle dependencies."""
+        # Dependencies will be handled separately after task creation
+        task = Task.objects.create(**validated_data)
+        return task

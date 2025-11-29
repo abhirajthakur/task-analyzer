@@ -1,12 +1,15 @@
-import json
-
+from django.db import transaction
 from rest_framework import status
 from rest_framework.exceptions import ParseError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .models import Task
 from .scoring import calculate_priority
-from .serializers import AnalysisRequestSerializer, PriorityTaskSerializer
+from .serializers import (
+    AnalysisRequestSerializer,
+    PriorityTaskSerializer,
+)
 
 
 class AnalyzeAPIView(APIView):
@@ -14,14 +17,46 @@ class AnalyzeAPIView(APIView):
         try:
             serializer = AnalysisRequestSerializer(data=request.data)
             if serializer.is_valid():
-                tasks = serializer.validated_data["tasks"]
+                tasks_data = serializer.validated_data["tasks"]
                 weights = serializer.validated_data.get("weights")
 
                 # Handle empty tasks list
-                if not tasks:
+                if not tasks_data:
                     return Response([])
 
-                prioritized = calculate_priority(tasks, weights)
+                # Calculate priorities first
+                prioritized = calculate_priority(tasks_data, weights)
+
+                # Store tasks in database with their calculated scores
+                with transaction.atomic():
+                    # Clear existing tasks to avoid conflicts
+                    Task.objects.all().delete()
+
+                    # Create tasks with their analysis results
+                    created_tasks = []
+                    task_objects = {}
+
+                    # First pass: create all tasks without dependencies
+                    for task_result in prioritized:
+                        task_obj = Task.objects.create(
+                            title=task_result["title"],
+                            due_date=task_result["due_date"],
+                            estimated_hours=task_result["estimated_hours"],
+                            importance=task_result["importance"],
+                            priority_score=task_result["score"],
+                            explanation=task_result["explanation"],
+                            cycle_penalty=task_result["cycle_penalty"],
+                        )
+                        task_objects[task_result["title"]] = task_obj
+                        created_tasks.append(task_obj)
+
+                    # Second pass: set up dependencies
+                    for task_result in prioritized:
+                        task_obj = task_objects[task_result["title"]]
+                        for dep_title in task_result["dependencies"]:
+                            if dep_title in task_objects:
+                                task_obj.dependencies.add(task_objects[dep_title])
+
                 return Response([PriorityTaskSerializer(p).data for p in prioritized])
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except ParseError as e:
@@ -38,47 +73,49 @@ class AnalyzeAPIView(APIView):
 
 class SuggestAPIView(APIView):
     def get(self, request):
-        tasks_json = request.query_params.get("tasks")
-        if not tasks_json:
-            return Response(
-                {"error": "Missing 'tasks' query parameter"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         try:
-            tasks = json.loads(tasks_json)
-
-            # Validate that tasks is a list
-            if not isinstance(tasks, list):
-                return Response(
-                    {"error": "'tasks' parameter must be a JSON array"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+            # Get tasks from database ordered by priority score
+            tasks = Task.objects.filter(priority_score__isnull=False).order_by(
+                "-priority_score"
+            )
 
             # Handle empty tasks
-            if not tasks:
+            if not tasks.exists():
                 return Response(
                     {
                         "top_tasks": [],
-                        "message": "No tasks provided.",
+                        "message": "No analyzed tasks found. Please analyze tasks first.",
                     }
                 )
 
-            prioritized = calculate_priority(tasks)
-            top_3 = prioritized[:3]
-            recommendations = [
-                {"task": t, "reason": t["explanation"], "score": t["score"]}
-                for t in top_3
-            ]
+            # Get top 3 tasks
+            top_3_tasks = tasks[:3]
+            recommendations = []
+
+            for task in top_3_tasks:
+                task_data = {
+                    "title": task.title,
+                    "due_date": task.due_date,
+                    "estimated_hours": task.estimated_hours,
+                    "importance": task.importance,
+                    "dependencies": [dep.title for dep in task.dependencies.all()],
+                    "score": task.priority_score,
+                    "explanation": task.explanation,
+                    "cycle_penalty": task.cycle_penalty,
+                }
+                recommendations.append(
+                    {
+                        "task": task_data,
+                        "reason": task.explanation,
+                        "score": task.priority_score,
+                    }
+                )
+
             return Response(
                 {
                     "top_tasks": recommendations,
                     "message": "Top 3 tasks to work on today based on priority algorithm.",
                 }
-            )
-        except json.JSONDecodeError as e:
-            return Response(
-                {"error": "Invalid JSON in 'tasks' query parameter", "detail": str(e)},
-                status=status.HTTP_400_BAD_REQUEST,
             )
         except Exception as e:
             return Response(

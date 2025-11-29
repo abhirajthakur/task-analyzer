@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Task Analyzer</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div class="main-wrapper">
+      <header>
+        <div class="header-content">
+          <h1>Task Priority Analyzer</h1>
+          <p class="subtitle">
+            Intelligent task prioritization to maximize your productivity
+          </p>
+        </div>
+      </header>
+
+      <div class="container">
+        <main>
+          <!-- Input Section -->
+          <section class="card input-section">
+            <div class="section-header">
+              <h2>Add Tasks</h2>
+              <p>Enter details manually or paste JSON.</p>
+            </div>
+
+            <!-- Individual Task Form -->
+            <div class="sub-card task-form-container">
+              <h3><span class="icon">✏️</span> Add Individual Task</h3>
+              <form id="task-form" class="task-form">
+                <div class="form-group full-width">
+                  <label for="task-title">Task Title</label>
+                  <input
+                    type="text"
+                    id="task-title"
+                    name="title"
+                    required
+                    placeholder="e.g. Finish Quarterly Report"
+                  />
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="due-date">Due Date</label>
+                    <input type="date" id="due-date" name="due_date" />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="estimated-hours">Est. Hours</label>
+                    <input
+                      type="number"
+                      id="estimated-hours"
+                      name="estimated_hours"
+                      min="1"
+                      value="1"
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="importance">Importance (1-10)</label>
+                    <input
+                      type="number"
+                      id="importance"
+                      name="importance"
+                      min="1"
+                      max="10"
+                      value="5"
+                    />
+                  </div>
+                </div>
+
+                <div class="form-group full-width">
+                  <label for="dependencies">Dependencies (Optional)</label>
+                  <input
+                    type="text"
+                    id="dependencies"
+                    name="dependencies"
+                    placeholder="e.g. Research, Data Collection"
+                  />
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  Add Task
+                </button>
+              </form>
+            </div>
+
+            <!-- Bulk JSON Input Accordion Style -->
+            <details class="bulk-input-details">
+              <summary>Or Import Bulk JSON</summary>
+              <div class="bulk-input-container">
+                <div class="form-group">
+                  <textarea
+                    id="json-input"
+                    placeholder='[{"title": "Task 1", "due_date": "2024-01-15", "estimated_hours": 2, "importance": 8, "dependencies": []}]'
+                  ></textarea>
+                </div>
+                <button
+                  type="button"
+                  id="import-json"
+                  class="btn btn-secondary"
+                >
+                  Import JSON
+                </button>
+              </div>
+            </details>
+
+            <!-- Current Tasks List -->
+            <div class="current-tasks-wrapper">
+              <div class="tasks-header">
+                <h3>
+                  Current List <span class="badge" id="task-count">0</span>
+                </h3>
+                <button type="button" id="clear-tasks" class="btn-text-danger">
+                  Clear All
+                </button>
+              </div>
+              <div id="task-list" class="task-list">
+                <div class="empty-state">No tasks added yet.</div>
+              </div>
+            </div>
+
+            <!-- Sorting Strategy Selection -->
+            <div class="strategy-section">
+              <h3>Select Strategy</h3>
+              <div class="strategy-grid">
+                <label class="strategy-card">
+                  <input
+                    type="radio"
+                    name="strategy"
+                    value="smart_balance"
+                    checked
+                  />
+                  <div class="strategy-content">
+                    <div class="strategy-icon">⚖️</div>
+                    <strong>Smart Balance</strong>
+                    <small>Balanced algorithm</small>
+                  </div>
+                </label>
+
+                <label class="strategy-card">
+                  <input type="radio" name="strategy" value="fastest_wins" />
+                  <div class="strategy-content">
+                    <div class="strategy-icon">⚡</div>
+                    <strong>Fastest Wins</strong>
+                    <small>Low effort first</small>
+                  </div>
+                </label>
+
+                <label class="strategy-card">
+                  <input type="radio" name="strategy" value="high_impact" />
+                  <div class="strategy-content">
+                    <div class="strategy-icon">🔥</div>
+                    <strong>High Impact</strong>
+                    <small>Importance first</small>
+                  </div>
+                </label>
+
+                <label class="strategy-card">
+                  <input type="radio" name="strategy" value="deadline_driven" />
+                  <div class="strategy-content">
+                    <div class="strategy-icon">📅</div>
+                    <strong>Deadline Driven</strong>
+                    <small>Urgency first</small>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Analyze Button -->
+            <div class="analyze-section">
+              <button type="button" id="analyze-tasks" class="btn btn-analyze">
+                <span class="btn-text">Analyze & Prioritize</span>
+                <span class="loading-spinner" style="display: none">⟳</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Output Section (Hidden by default via CSS) -->
+          <section class="card output-section hidden" id="output-section">
+            <div class="section-header">
+              <h2>Analysis Results</h2>
+              <p>Here is your optimized schedule.</p>
+            </div>
+
+            <!-- Today's Suggestions -->
+            <div class="suggestions-container">
+              <h3>🎯 Top Focus (Do These First)</h3>
+              <div id="suggestions-list" class="suggestions-list"></div>
+            </div>
+
+            <!-- All Tasks Sorted -->
+            <div class="results-container">
+              <h3>📋 Full Prioritized Queue</h3>
+              <div id="results-list" class="results-list"></div>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <!-- Error/Success Messages -->
+      <div id="message-container" class="message-container"></div>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
+
